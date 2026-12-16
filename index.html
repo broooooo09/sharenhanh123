@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nhanh6Số - Chia sẻ bằng mã 6 số</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col items-center p-4">
+
+  <div class="w-full max-w-xl bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden mt-6">
+    <!-- Header -->
+    <div class="bg-indigo-600 p-6 text-white text-center">
+      <h1 class="text-2xl font-bold tracking-tight">Nhanh6Số</h1>
+      <p class="text-indigo-100 text-sm mt-1">Gửi văn bản & tài liệu giữa các thiết bị qua mã 6 số</p>
+    </div>
+
+    <!-- Tabs -->
+    <div class="flex border-b border-slate-200">
+      <button onclick="switchTab('send')" id="tab-send" class="flex-1 py-3.5 font-semibold text-indigo-600 border-b-2 border-indigo-600 bg-indigo-50/40">Gửi đi (Tạo mã)</button>
+      <button onclick="switchTab('receive')" id="tab-receive" class="flex-1 py-3.5 font-semibold text-slate-500 hover:text-slate-700">Nhận về (Nhập mã)</button>
+    </div>
+
+    <!-- TAB GỬI -->
+    <div id="panel-send" class="p-6 space-y-4">
+      <div class="flex gap-2 bg-slate-100 p-1 rounded-lg">
+        <button onclick="setType('text')" id="btn-type-text" class="flex-1 py-1.5 rounded-md text-sm font-medium bg-white shadow-sm text-slate-800">Văn bản / Link</button>
+        <button onclick="setType('file')" id="btn-type-file" class="flex-1 py-1.5 rounded-md text-sm font-medium text-slate-500">Tải tệp lên</button>
+      </div>
+
+      <!-- Nhập văn bản -->
+      <div id="input-text-box">
+        <textarea id="text-input" rows="5" placeholder="Dán văn bản, ghi chú, đoạn code hoặc đường link vào đây..." class="w-full p-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm"></textarea>
+      </div>
+
+      <!-- Chọn file -->
+      <div id="input-file-box" class="hidden">
+        <label class="flex flex-col items-center justify-center w-full h-36 border-2 border-dashed border-slate-300 rounded-xl cursor-pointer bg-slate-50 hover:bg-slate-100 transition">
+          <span id="file-label" class="text-sm text-slate-600 font-medium px-4 text-center">Bấm để chọn tệp (PDF, Word, Ảnh, ZIP... tối đa 50MB)</span>
+          <input id="file-input" type="file" class="hidden" onchange="updateFileName()" />
+        </label>
+      </div>
+
+      <!-- Tùy chọn -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-1 text-sm">
+        <div class="flex items-center gap-2">
+          <span class="text-slate-600">Hết hạn sau:</span>
+          <select id="expiry-select" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white">
+            <option value="10">10 phút</option>
+            <option value="60" selected>1 giờ</option>
+            <option value="1440">24 giờ</option>
+          </select>
+        </div>
+        <label class="flex items-center gap-2 cursor-pointer text-slate-600">
+          <input type="checkbox" id="burn-check" class="rounded text-indigo-600 w-4 h-4">
+          <span>Tự hủy sau 1 lần xem</span>
+        </label>
+      </div>
+
+      <button onclick="handleSend()" id="btn-submit" class="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow transition">Tạo mã 6 số</button>
+
+      <!-- Kết quả mã -->
+      <div id="send-result" class="hidden mt-4 p-5 bg-indigo-50 border border-indigo-200 rounded-xl text-center space-y-3">
+        <p class="text-xs uppercase font-bold tracking-wider text-indigo-600">Mã nhận của bạn</p>
+        <div id="generated-code" class="text-4xl font-mono font-extrabold tracking-[0.25em] text-slate-900 select-all">000000</div>
+        <div id="qrcode" class="flex justify-center py-2"></div>
+        <button onclick="copyCode()" class="px-4 py-1.5 bg-white border border-indigo-300 text-indigo-700 text-xs font-semibold rounded-lg hover:bg-indigo-100">Sao chép mã</button>
+      </div>
+    </div>
+
+    <!-- TAB NHẬN -->
+    <div id="panel-receive" class="p-6 space-y-5 hidden">
+      <div class="text-center">
+        <label class="block text-sm font-medium text-slate-600 mb-3">Nhập mã 6 chữ số từ thiết bị gửi</label>
+        <input id="code-input" type="text" inputmode="numeric" maxlength="6" placeholder="••••••" oninput="if(this.value.length===6) handleReceive()" class="w-56 text-center text-3xl font-mono font-bold tracking-[0.3em] py-3 border-2 border-slate-300 rounded-xl focus:border-indigo-600 focus:outline-none">
+      </div>
+      <button onclick="handleReceive()" id="btn-fetch" class="w-full py-3 bg-slate-800 hover:bg-slate-900 text-white font-semibold rounded-xl transition">Nhận dữ liệu</button>
+
+      <!-- Kết quả nhận được -->
+      <div id="receive-result" class="hidden p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
+        <div class="flex justify-between items-center border-b border-slate-200 pb-2">
+          <span id="result-meta" class="text-xs font-semibold text-slate-500">Nội dung nhận được</span>
+          <button id="btn-copy-text" onclick="copyReceivedText()" class="text-xs font-semibold text-indigo-600 hover:underline hidden">Sao chép toàn bộ</button>
+        </div>
+        <pre id="result-text" class="whitespace-pre-wrap break-words text-sm text-slate-800 font-sans max-h-80 overflow-y-auto hidden"></pre>
+        <div id="result-file" class="hidden text-center py-3 space-y-3">
+          <p id="result-filename" class="font-semibold text-slate-800 text-sm break-all"></p>
+          <a id="result-download" href="#" target="_blank" download class="inline-block px-5 py-2.5 bg-indigo-600 text-white text-sm font-semibold rounded-xl hover:bg-indigo-700">Tải tệp về máy</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ================= CẤU HÌNH SUPABASE CỦA BẠN =================
+    const SUPABASE_URL = 'https://kfwaowfzpmbveoyscaeu.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_euaVU74ONvgTTsAxeGjjjQ_jcWcuNWh';
+    // ============================================================
+
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    let currentType = 'text';
+
+    function switchTab(tab) {
+      document.getElementById('panel-send').classList.toggle('hidden', tab !== 'send');
+      document.getElementById('panel-receive').classList.toggle('hidden', tab !== 'receive');
+      document.getElementById('tab-send').className = tab === 'send'
+        ? 'flex-1 py-3.5 font-semibold text-indigo-600 border-b-2 border-indigo-600 bg-indigo-50/40'
+        : 'flex-1 py-3.5 font-semibold text-slate-500 hover:text-slate-700';
+      document.getElementById('tab-receive').className = tab === 'receive'
+        ? 'flex-1 py-3.5 font-semibold text-indigo-600 border-b-2 border-indigo-600 bg-indigo-50/40'
+        : 'flex-1 py-3.5 font-semibold text-slate-500 hover:text-slate-700';
+    }
+
+    function setType(type) {
+      currentType = type;
+      document.getElementById('input-text-box').classList.toggle('hidden', type !== 'text');
+      document.getElementById('input-file-box').classList.toggle('hidden', type !== 'file');
+      document.getElementById('btn-type-text').className = type === 'text'
+        ? 'flex-1 py-1.5 rounded-md text-sm font-medium bg-white shadow-sm text-slate-800'
+        : 'flex-1 py-1.5 rounded-md text-sm font-medium text-slate-500';
+      document.getElementById('btn-type-file').className = type === 'file'
+        ? 'flex-1 py-1.5 rounded-md text-sm font-medium bg-white shadow-sm text-slate-800'
+        : 'flex-1 py-1.5 rounded-md text-sm font-medium text-slate-500';
+    }
+
+    function updateFileName() {
+      const file = document.getElementById('file-input').files[0];
+      if (file) document.getElementById('file-label').textContent = `Đã chọn: ${file.name} (${(file.size/1024/1024).toFixed(2)} MB)`;
+    }
+
+    function generatePin() {
+      return Math.floor(100000 + Math.random() * 900000).toString();
+    }
+
+    async function handleSend() {
+      const btn = document.getElementById('btn-submit');
+      btn.disabled = true;
+      btn.textContent = 'Đang xử lý...';
+
+      try {
+        const code = generatePin();
+        const mins = parseInt(document.getElementById('expiry-select').value);
+        const expiresAt = new Date(Date.now() + mins * 60000).toISOString();
+        const burn = document.getElementById('burn-check').checked;
+
+        let payload = { code, type: currentType, expires_at: expiresAt, burn_after_read: burn };
+
+        if (currentType === 'text') {
+          const text = document.getElementById('text-input').value.trim();
+          if (!text) throw new Error('Vui lòng nhập nội dung văn bản!');
+          payload.content = text;
+        } else {
+          const file = document.getElementById('file-input').files[0];
+          if (!file) throw new Error('Vui lòng chọn một tệp tin!');
+          const filePath = `${code}_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+
+          const { error: upErr } = await db.storage.from('files').upload(filePath, file);
+          if (upErr) throw upErr;
+
+          const { data: urlData } = db.storage.from('files').getPublicUrl(filePath);
+          payload.content = urlData.publicUrl;
+          payload.file_name = file.name;
+          payload.file_path = filePath;
+        }
+
+        const { error } = await db.from('shares').insert([payload]);
+        if (error) throw error;
+
+        document.getElementById('generated-code').textContent = code;
+        const qrContainer = document.getElementById('qrcode');
+        qrContainer.innerHTML = '';
+        new QRCode(qrContainer, { text: `${window.location.origin}${window.location.pathname}?code=${code}`, width: 120, height: 120 });
+        document.getElementById('send-result').classList.remove('hidden');
+      } catch (err) {
+        alert('Lỗi: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Tạo mã 6 số';
+      }
+    }
+
+    async function handleReceive() {
+      const code = document.getElementById('code-input').value.trim();
+      if (code.length !== 6) return alert('Vui lòng nhập đủ 6 chữ số!');
+
+      const btn = document.getElementById('btn-fetch');
+      btn.disabled = true;
+      btn.textContent = 'Đang tìm...';
+
+      try {
+        const { data, error } = await db.from('shares').select('*').eq('code', code).single();
+        if (error || !data) throw new Error('Mã không tồn tại hoặc đã bị xóa!');
+
+        if (new Date(data.expires_at) < new Date()) {
+          await db.from('shares').delete().eq('code', code);
+          throw new Error('Mã này đã hết hạn sử dụng!');
+        }
+
+        const resBox = document.getElementById('receive-result');
+        const resText = document.getElementById('result-text');
+        const resFile = document.getElementById('result-file');
+        const btnCopy = document.getElementById('btn-copy-text');
+
+        resBox.classList.remove('hidden');
+        if (data.type === 'text') {
+          resText.textContent = data.content;
+          resText.classList.remove('hidden');
+          btnCopy.classList.remove('hidden');
+          resFile.classList.add('hidden');
+        } else {
+          document.getElementById('result-filename').textContent = data.file_name;
+          document.getElementById('result-download').href = data.content;
+          resFile.classList.remove('hidden');
+          resText.classList.add('hidden');
+          btnCopy.classList.add('hidden');
+        }
+
+        if (data.burn_after_read) {
+          document.getElementById('result-meta').textContent = 'Đã tự hủy trên máy chủ sau lần xem này';
+          await db.from('shares').delete().eq('code', code);
+          if (data.file_path) await db.storage.from('files').remove([data.file_path]);
+        } else {
+          document.getElementById('result-meta').textContent = 'Nội dung nhận được';
+        }
+      } catch (err) {
+        alert(err.message);
+        document.getElementById('receive-result').classList.add('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Nhận dữ liệu';
+      }
+    }
+
+    function copyCode() {
+      navigator.clipboard.writeText(document.getElementById('generated-code').textContent);
+      alert('Đã sao chép mã 6 số!');
+    }
+
+    function copyReceivedText() {
+      navigator.clipboard.writeText(document.getElementById('result-text').textContent);
+      alert('Đã sao chép văn bản!');
+    }
+
+    // Tự động nhận diện nếu mở từ mã QR (?code=123456)
+    const urlCode = new URLSearchParams(window.location.search).get('code');
+    if (urlCode && urlCode.length === 6) {
+      switchTab('receive');
+      document.getElementById('code-input').value = urlCode;
+      handleReceive();
+    }
+  </script>
+</body>
+</html>
